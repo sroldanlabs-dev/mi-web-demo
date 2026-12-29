@@ -17,6 +17,7 @@
         }
 
         * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
 
         body {
             margin: 0;
@@ -26,19 +27,9 @@
             background: #fff;
         }
 
-        /* ---------- Encabezado ---------- */
-        .page-head {
-            display: flex;
-            align-items: baseline;
-            gap: 10px;
-            margin: 0 0 14px;
-        }
-        .page-title { margin: 0; font-size: 16px; font-weight: 600; }
-        .page-count { color: var(--muted); font-size: 12px; }
-
-        /* ---------- Estados (carga / vacío / error) ---------- */
+        /* ---------- Mensajes (carga / vacío / error) ---------- */
         .msg {
-            padding: 28px 16px;
+            padding: 24px 16px;
             text-align: center;
             color: var(--muted);
             border: 1px dashed var(--line-strong);
@@ -55,9 +46,47 @@
         }
         @keyframes spin { to { transform: rotate(360deg); } }
 
-        /* ---------- Listado de trámites (cada fila abre su detalle) ---------- */
-        [hidden] { display: none !important; }
+        /* ---------- Secciones desplegables de la página principal ---------- */
+        .sec {
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            background: #fff;
+        }
+        .sec + .sec { margin-top: 12px; }
 
+        .sec-head {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 16px;
+            background: none;
+            border: 0;
+            border-radius: var(--radius);
+            font: inherit;
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+        }
+        .sec-head:hover { background: var(--soft); }
+        .sec-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+        .sec-title { flex: 1; font-size: 15px; font-weight: 600; }
+        .sec-meta { font-size: 12px; color: var(--muted); }
+        .sec-chev {
+            flex: none;
+            width: 8px; height: 8px;
+            margin: 0 4px 3px 2px;
+            border-right: 2px solid var(--muted);
+            border-bottom: 2px solid var(--muted);
+            transform: rotate(45deg);
+            transition: transform .15s ease;
+        }
+        .sec-head[aria-expanded="true"] .sec-chev { transform: rotate(-135deg); margin-bottom: -3px; }
+
+        .sec-body { padding: 14px 16px 16px; border-top: 1px solid var(--line); }
+        .sec-body .summary { padding: 2px 0 0; }
+
+        /* ---------- Filas de trámite (cada una abre su detalle) ---------- */
         .item {
             display: flex;
             align-items: center;
@@ -80,9 +109,7 @@
         .item-title { flex: 1; min-width: 0; }
         .item-name { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
         .item-id { margin-top: 2px; font-size: 12px; color: var(--muted); }
-
         .item-badges { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
-
         .item-date { min-width: 92px; text-align: right; }
         .item-date .k { font-size: 11px; color: var(--muted); }
         .item-date .v { font-size: 13px; }
@@ -98,7 +125,35 @@
         }
         .item:hover .chev { transform: translateX(3px) rotate(45deg); }
 
-        /* ---------- Vista de detalle ---------- */
+        /* ---------- Campos de resumen ---------- */
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 16px 24px;
+            padding: 16px 0 4px;
+        }
+        .field .k {
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+        .field .v { margin-top: 2px; overflow-wrap: anywhere; }
+
+        .link {
+            padding: 0;
+            background: none;
+            border: 0;
+            font: inherit;
+            color: var(--accent);
+            text-align: left;
+            text-decoration: underline;
+            cursor: pointer;
+        }
+        .link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+        /* ---------- Vista de detalle del trámite ---------- */
         .back {
             display: inline-flex;
             align-items: center;
@@ -126,28 +181,10 @@
         .detail-title { margin: 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
         .detail-id { margin-top: 2px; font-size: 12px; color: var(--muted); }
         .card {
-            margin-top: 16px;
             padding: 0 16px 18px;
             border: 1px solid var(--line);
             border-radius: var(--radius);
         }
-
-        /* ---------- Resumen del trámite ---------- */
-        .summary {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-            gap: 16px 24px;
-            padding: 16px 0 4px;
-        }
-        .field .k {
-            font-size: 11px;
-            font-weight: 600;
-            letter-spacing: .04em;
-            text-transform: uppercase;
-            color: var(--muted);
-        }
-        .field .v { margin-top: 2px; overflow-wrap: anywhere; }
-
         .section-title {
             margin: 22px 0 8px;
             font-size: 11px;
@@ -192,7 +229,7 @@
         }
         td.nw { white-space: nowrap; }
         td.desc { min-width: 260px; color: #3b3a39; }
-        td.muted, .muted { color: var(--muted); }
+        .muted { color: var(--muted); }
 
         /* ---------- Etiquetas de estado ---------- */
         .pill {
@@ -224,7 +261,8 @@
 <script>
 window.Xrm={Page:{data:{entity:{getId:()=>"{abc}"}}},WebApi:{
  retrieveMultipleRecords:async()=>({entities:[{utp_url:"https://x/y",utp_tokenapikey:"k"}]}),
- retrieveRecord:async()=>({onetoone_codpeople:"00000010067"})}};
+ retrieveRecord:async(e,i,o)=>{ if(window.__PTFAIL && o.includes("utp_matriculapt")) throw new Error("campo inexistente"); return o.includes("utp_matriculapt")?{"_utp_periodopt_value":"b52f2880-b792-f111-8077-00224837051f","_utp_periodopt_value@OData.Community.Display.V1.FormattedValue":"2026 CICLO - SEPTIEMBRE","_utp_periodopt_value@Microsoft.Dynamics.CRM.lookuplogicalname":"onetoone_periodo","utp_matriculapt":2,"utp_matriculapt@OData.Community.Display.V1.FormattedValue":"Matriculado","utp_pagantept":null}:{onetoone_codpeople:"00000010067"}}},
+ Navigation:{openForm:(o)=>alert("openForm "+JSON.stringify(o))}};
 const e=(o)=>Object.assign({plazo:"0",subEtapa:"APROBADO",descripcion:"La fotografía ha sido validada correctamente y cumple con los requisitos para continuar.",responsable:"pkasistgyt",area:"Grados y Títulos",fechaInicio:"2026-09-03",fechaEstimadaCierre:null,diasTranscurridos:0,fechaFinReal:"2026-09-03",resolucionRectoral:null,numeroOficio:null,numeroExpediente:null,fechaHoraProgramacion:null},o);
 const D=[
 {identificadorTramite:"CAS-0101862-MBSOLD",tipoTramite:"Bachiller",estadoTramite:"Resuelto",fechaInicio:"2026-09-01",fechaEstimadaCierre:null,fechaCierreReal:"2026-10-07",diasTranscurridos:26,plazos:"40",cantidadRetraso:0,etapas:[
@@ -238,16 +276,24 @@ const D=[
 window.fetch=async()=>({ok:true,json:async()=>window.__D||D,text:async()=>""});
 </script>
 
-    <div class="page-head" id="head">
-        <h1 class="page-title">Consulta en Línea UTP</h1>
-        <span class="page-count" id="count"></span>
-    </div>
+    <div id="main">
+        <section class="sec" id="sec-pt">
+            <button type="button" class="sec-head" id="pt-head" aria-expanded="false" aria-controls="pt-body">
+                <span class="sec-title">Estado de trámite PT</span>
+                <span class="sec-chev" aria-hidden="true"></span>
+            </button>
+            <div class="sec-body" id="pt-body" role="region" aria-labelledby="pt-head" hidden></div>
+        </section>
 
-    <div id="status" class="msg loading" role="status">
-        <span class="spinner" aria-hidden="true"></span><span>Procesando...</span>
+        <section class="sec" id="sec-ce">
+            <button type="button" class="sec-head" id="ce-head" aria-expanded="false" aria-controls="ce-body">
+                <span class="sec-title">Consulta en Línea UTP</span>
+                <span class="sec-meta" id="ce-meta"></span>
+                <span class="sec-chev" aria-hidden="true"></span>
+            </button>
+            <div class="sec-body" id="ce-body" role="region" aria-labelledby="ce-head" hidden></div>
+        </section>
     </div>
-
-    <div id="list"></div>
 
     <div id="detail" hidden></div>
 
@@ -278,8 +324,8 @@ window.fetch=async()=>({ok:true,json:async()=>window.__D||D,text:async()=>""});
         }
 
         /* ---------- Fechas ----------
-         * Acepta yyyy-MM-dd (formato de la especificación) y dd-MM-yyyy (formato ya
-         * formateado), con hora opcional. No usa Date() para evitar desfases de zona horaria. */
+         * Acepta yyyy-MM-dd (formato de la especificación) y dd-MM-yyyy, con hora opcional.
+         * No usa Date() para evitar desfases de zona horaria. */
         function parseDate(s) {
             if (s === null || s === undefined) return null;
             const str = String(s).trim();
@@ -333,29 +379,112 @@ window.fetch=async()=>({ok:true,json:async()=>window.__D||D,text:async()=>""});
         }
 
         /* =========================================================
-         * Estados de pantalla
+         * Secciones desplegables
          * ========================================================= */
-        function setStatus(message, kind) {
-            const box = $("status");
-            box.className = "msg" + (kind ? " " + kind : "");
-            box.textContent = message;
-            box.style.display = "block";
+        function initSection(prefix) {
+            const head = $(prefix + "-head");
+            const body = $(prefix + "-body");
+            head.addEventListener("click", () => {
+                const open = head.getAttribute("aria-expanded") !== "true";
+                head.setAttribute("aria-expanded", String(open));
+                if (open) body.removeAttribute("hidden"); else body.setAttribute("hidden", "");
+            });
         }
 
-        function hideStatus() {
-            $("status").style.display = "none";
+        function setBody(prefix, nodes) {
+            const body = $(prefix + "-body");
+            body.textContent = "";
+            nodes.forEach((n) => n && body.appendChild(n));
+        }
+
+        function loadingNode() {
+            return el("div", { class: "msg loading", attrs: { role: "status" } }, [
+                el("span", { class: "spinner", attrs: { "aria-hidden": "true" } }),
+                el("span", { text: "Procesando..." })
+            ]);
+        }
+
+        function messageNode(text, kind) {
+            return el("div", { class: "msg" + (kind ? " " + kind : ""), text });
         }
 
         /* =========================================================
-         * Flujo principal
+         * Flujo principal: las dos secciones cargan por separado
          * ========================================================= */
         document.addEventListener("DOMContentLoaded", init);
 
-        async function init() {
-            try {
-                const xrm = window.parent.Xrm;
-                const contactId = xrm.Page.data.entity.getId().replace(/[{}]/g, "");
+        function init() {
+            initSection("pt");
+            initSection("ce");
+            setBody("pt", [loadingNode()]);
+            setBody("ce", [loadingNode()]);
 
+            let xrm, contactId;
+            try {
+                xrm = window.parent.Xrm;
+                contactId = xrm.Page.data.entity.getId().replace(/[{}]/g, "");
+            } catch (error) {
+                console.error("Consulta de trámites:", error);
+                const m = "No se pudo acceder al contexto de Dynamics.";
+                setBody("pt", [messageNode(m, "error")]);
+                setBody("ce", [messageNode(m, "error")]);
+                return;
+            }
+
+            loadPt(xrm, contactId);
+            loadConsulta(xrm, contactId);
+        }
+
+        /* ---------- Estado de trámite PT (campos del contacto en Dataverse) ---------- */
+        const FV = "@OData.Community.Display.V1.FormattedValue";
+        const LOOKUP_ENTITY = "@Microsoft.Dynamics.CRM.lookuplogicalname";
+
+        async function loadPt(xrm, contactId) {
+            try {
+                const r = await xrm.WebApi.retrieveRecord(
+                    "contact", contactId,
+                    "?$select=_utp_periodopt_value,utp_matriculapt,utp_pagantept"
+                );
+                const periodoKey = "_utp_periodopt_value";
+                renderPt({
+                    periodo: r[periodoKey]
+                        ? { id: r[periodoKey], name: r[periodoKey + FV] || null, entity: r[periodoKey + LOOKUP_ENTITY] || "onetoone_periodo" }
+                        : null,
+                    matricula: r["utp_matriculapt" + FV] || (r.utp_matriculapt != null ? String(r.utp_matriculapt) : null),
+                    pagante: r["utp_pagantept" + FV] || (typeof r.utp_pagantept === "boolean" ? (r.utp_pagantept ? "Sí" : "No") : null)
+                });
+            } catch (error) {
+                console.error("Estado de trámite PT:", error);
+                setBody("pt", [messageNode("No se pudo cargar el estado de trámite PT.", "error")]);
+            }
+        }
+
+        function renderPt(info) {
+            let periodoNode;
+            if (info.periodo && info.periodo.name) {
+                periodoNode = el("button", { class: "link", text: info.periodo.name, attrs: { type: "button" } });
+                periodoNode.addEventListener("click", () => {
+                    try {
+                        window.parent.Xrm.Navigation.openForm({ entityName: info.periodo.entity, entityId: info.periodo.id });
+                    } catch (e) { console.error("No se pudo abrir el periodo:", e); }
+                });
+            } else {
+                periodoNode = el("span", { text: val(info.periodo && info.periodo.name) });
+            }
+
+            const fields = [
+                ["Período PT", periodoNode],
+                ["Matrícula PT", el("span", { text: val(info.matricula) })],
+                ["Pagante PT", el("span", { text: val(info.pagante) })]
+            ];
+            setBody("pt", [el("div", { class: "summary" }, fields.map(([k, node]) =>
+                el("div", { class: "field" }, [el("div", { class: "k", text: k }), el("div", { class: "v" }, [node])])
+            ))]);
+        }
+
+        /* ---------- Consulta en Línea (servicio de trámites) ---------- */
+        async function loadConsulta(xrm, contactId) {
+            try {
                 // Configuración de la integración (URL + API key) del ambiente actual.
                 const cfg = await xrm.WebApi.retrieveMultipleRecords(
                     "utp_configuracionintegracion",
@@ -370,7 +499,7 @@ window.fetch=async()=>({ok:true,json:async()=>window.__D||D,text:async()=>""});
                 const contacto = await xrm.WebApi.retrieveRecord("contact", contactId, "?$select=onetoone_codpeople");
                 const codpeople = contacto.onetoone_codpeople;
                 if (!codpeople) {
-                    setStatus("El alumno no tiene un código PeopleSoft asignado.");
+                    setBody("ce", [messageNode("El alumno no tiene un código PeopleSoft asignado.")]);
                     return;
                 }
 
@@ -387,15 +516,14 @@ window.fetch=async()=>({ok:true,json:async()=>window.__D||D,text:async()=>""});
                 if (!response.ok) {
                     const detail = await response.text();
                     console.error("Consulta de trámites. Status:", response.status, detail);
-                    setStatus(`No se pudo consultar los trámites (error ${response.status}).`, "error");
+                    setBody("ce", [messageNode(`No se pudo consultar los trámites (error ${response.status}).`, "error")]);
                     return;
                 }
 
-                const data = await response.json();
-                render(normalize(data));
+                renderConsulta(normalize(await response.json()));
             } catch (error) {
                 console.error("Consulta de trámites:", error);
-                setStatus("No se pudo cargar la información de trámites. " + (error && error.message ? error.message : ""), "error");
+                setBody("ce", [messageNode("No se pudo cargar la información de trámites. " + (error && error.message ? error.message : ""), "error")]);
             }
         }
 
@@ -406,13 +534,10 @@ window.fetch=async()=>({ok:true,json:async()=>window.__D||D,text:async()=>""});
             return [];
         }
 
-        /* =========================================================
-         * Render
-         * ========================================================= */
-        function render(tramites) {
+        function renderConsulta(tramites) {
             if (tramites.length === 0) {
-                setStatus("El alumno no tiene trámites de Grados y Títulos registrados.");
-                $("count").textContent = "";
+                setBody("ce", [messageNode("El alumno no tiene trámites de Grados y Títulos registrados.")]);
+                $("ce-meta").textContent = "";
                 return;
             }
 
@@ -427,14 +552,13 @@ window.fetch=async()=>({ok:true,json:async()=>window.__D||D,text:async()=>""});
                 })
                 .map((x) => x.t);
 
-            hideStatus();
-            $("count").textContent = ordered.length === 1 ? "1 trámite" : `${ordered.length} trámites`;
-
-            const list = $("list");
-            list.textContent = "";
-            ordered.forEach((t) => list.appendChild(buildRow(t)));
+            $("ce-meta").textContent = ordered.length === 1 ? "1 trámite" : `${ordered.length} trámites`;
+            setBody("ce", ordered.map((t) => buildRow(t)));
         }
 
+        /* =========================================================
+         * Listado -> detalle
+         * ========================================================= */
         function statusBadges(t) {
             return [
                 t.estadoTramite ? pill(t.estadoTramite) : null,
@@ -482,11 +606,11 @@ window.fetch=async()=>({ok:true,json:async()=>window.__D||D,text:async()=>""});
             detail.appendChild(el("div", { class: "detail-head" },
                 [el("h2", { class: "detail-title", text: tipoLabel(t.tipoTramite) })].concat(statusBadges(t))));
             detail.appendChild(el("div", { class: "detail-id", text: "ID: " + val(t.identificadorTramite) }));
+            detail.appendChild(el("div", { class: "section-title", text: "Datos del trámite" }));
             detail.appendChild(el("div", { class: "card" }, [buildSummary(t)]));
             detail.appendChild(buildStages(t.etapas));
 
-            $("head").hidden = true;
-            $("list").hidden = true;
+            $("main").hidden = true;
             detail.hidden = false;
             window.scrollTo(0, 0);
             back.focus();
@@ -496,8 +620,7 @@ window.fetch=async()=>({ok:true,json:async()=>window.__D||D,text:async()=>""});
             const detail = $("detail");
             detail.hidden = true;
             detail.textContent = "";
-            $("head").hidden = false;
-            $("list").hidden = false;
+            $("main").hidden = false; // las secciones conservan su estado (Consulta en Línea sigue abierta)
             window.scrollTo(0, 0);
             if (lastRow) lastRow.focus();
         }
@@ -538,7 +661,7 @@ window.fetch=async()=>({ok:true,json:async()=>window.__D||D,text:async()=>""});
 
             const rows = Array.isArray(etapas) ? etapas.filter((e) => e && typeof e === "object") : [];
             if (rows.length === 0) {
-                frag.appendChild(el("div", { class: "msg", text: "Este trámite aún no tiene etapas registradas." }));
+                frag.appendChild(messageNode("Este trámite aún no tiene etapas registradas."));
                 return frag;
             }
 
