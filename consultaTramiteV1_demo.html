@@ -55,32 +55,27 @@
         }
         @keyframes spin { to { transform: rotate(360deg); } }
 
-        /* ---------- Listado de trámites ---------- */
-        .item {
-            border: 1px solid var(--line);
-            border-radius: var(--radius);
-            background: #fff;
-            transition: box-shadow .15s ease;
-        }
-        .item + .item { margin-top: 10px; }
-        .item[data-open="true"] { box-shadow: 0 2px 12px rgba(0, 0, 0, .07); }
+        /* ---------- Listado de trámites (cada fila abre su detalle) ---------- */
+        [hidden] { display: none !important; }
 
-        .item-head {
-            width: 100%;
+        .item {
             display: flex;
             align-items: center;
             gap: 16px;
+            width: 100%;
             padding: 14px 16px;
-            background: none;
-            border: 0;
+            background: #fff;
+            border: 1px solid var(--line);
             border-radius: var(--radius);
             font: inherit;
             color: inherit;
             text-align: left;
             cursor: pointer;
+            transition: box-shadow .15s ease, border-color .15s ease, background .15s ease;
         }
-        .item-head:hover { background: var(--soft); }
-        .item-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+        .item + .item { margin-top: 10px; }
+        .item:hover { background: var(--soft); border-color: var(--line-strong); box-shadow: 0 2px 12px rgba(0, 0, 0, .07); }
+        .item:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
         .item-title { flex: 1; min-width: 0; }
         .item-name { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
@@ -93,18 +88,49 @@
         .item-date .v { font-size: 13px; }
 
         .chev {
+            flex: none;
             width: 8px; height: 8px;
+            margin: 0 6px 0 2px;
+            border-top: 2px solid var(--muted);
             border-right: 2px solid var(--muted);
-            border-bottom: 2px solid var(--muted);
             transform: rotate(45deg);
             transition: transform .15s ease;
-            flex: none;
-            margin: 0 4px 3px 2px;
         }
-        .item-head[aria-expanded="true"] .chev { transform: rotate(-135deg); margin-bottom: -3px; }
+        .item:hover .chev { transform: translateX(3px) rotate(45deg); }
 
-        .item-body { padding: 4px 16px 18px; border-top: 1px solid var(--line); }
-        .item-body[hidden] { display: none; }
+        /* ---------- Vista de detalle ---------- */
+        .back {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            margin: 0 0 12px -8px;
+            padding: 6px 10px;
+            background: none;
+            border: 0;
+            border-radius: 6px;
+            font: inherit;
+            font-size: 13px;
+            color: var(--accent);
+            cursor: pointer;
+        }
+        .back:hover { background: #eef5fc; }
+        .back:focus-visible { outline: 2px solid var(--accent); }
+        .back-arrow {
+            width: 8px; height: 8px;
+            border-left: 2px solid currentColor;
+            border-bottom: 2px solid currentColor;
+            transform: rotate(45deg);
+        }
+
+        .detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+        .detail-title { margin: 0; font-size: 20px; font-weight: 600; overflow-wrap: anywhere; }
+        .detail-id { margin-top: 2px; font-size: 12px; color: var(--muted); }
+        .card {
+            margin-top: 16px;
+            padding: 0 16px 18px;
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+        }
 
         /* ---------- Resumen del trámite ---------- */
         .summary {
@@ -186,7 +212,7 @@
         .pill.danger  { background: #fde7e9; color: #a4262c; }
 
         @media (max-width: 640px) {
-            .item-head { flex-wrap: wrap; gap: 8px 12px; }
+            .item { flex-wrap: wrap; gap: 8px 12px; }
             .item-title { flex-basis: 100%; }
             .item-badges { justify-content: flex-start; }
             .item-date { text-align: left; margin-left: auto; }
@@ -212,7 +238,7 @@ const D=[
 window.fetch=async()=>({ok:true,json:async()=>window.__D||D,text:async()=>""});
 </script>
 
-    <div class="page-head">
+    <div class="page-head" id="head">
         <h1 class="page-title">Consulta en Línea UTP</h1>
         <span class="page-count" id="count"></span>
     </div>
@@ -222,6 +248,8 @@ window.fetch=async()=>({ok:true,json:async()=>window.__D||D,text:async()=>""});
     </div>
 
     <div id="list"></div>
+
+    <div id="detail" hidden></div>
 
     <script>
         "use strict";
@@ -404,53 +432,80 @@ window.fetch=async()=>({ok:true,json:async()=>window.__D||D,text:async()=>""});
 
             const list = $("list");
             list.textContent = "";
-            ordered.forEach((t, i) => list.appendChild(buildItem(t, i, ordered.length === 1)));
+            ordered.forEach((t) => list.appendChild(buildRow(t)));
         }
 
-        function buildItem(t, index, startOpen) {
-            const headId = `h-${index}`;
-            const bodyId = `b-${index}`;
-
-            const badges = el("div", { class: "item-badges" }, [
+        function statusBadges(t) {
+            return [
                 t.estadoTramite ? pill(t.estadoTramite) : null,
                 Number(t.cantidadRetraso) > 0
                     ? pill(`${t.cantidadRetraso} ${Number(t.cantidadRetraso) === 1 ? "retraso" : "retrasos"}`, "warn")
                     : null
-            ]);
+            ];
+        }
 
-            const head = el("button", {
-                class: "item-head",
-                attrs: { type: "button", id: headId, "aria-expanded": "false", "aria-controls": bodyId }
+        let lastRow = null; // para devolver el foco a la fila al volver al listado
+
+        // Fila clicable: al hacer clic se pasa a la vista de detalle del trámite.
+        function buildRow(t) {
+            const row = el("button", {
+                class: "item",
+                attrs: { type: "button", "aria-label": "Ver detalle: " + tipoLabel(t.tipoTramite) }
             }, [
                 el("div", { class: "item-title" }, [
                     el("div", { class: "item-name", text: tipoLabel(t.tipoTramite) }),
                     el("div", { class: "item-id", text: "ID: " + val(t.identificadorTramite) })
                 ]),
-                badges,
+                el("div", { class: "item-badges" }, statusBadges(t)),
                 el("div", { class: "item-date" }, [
                     el("div", { class: "k", text: "Inicio" }),
                     el("div", { class: "v", text: fmtDate(t.fechaInicio) })
                 ]),
                 el("span", { class: "chev", attrs: { "aria-hidden": "true" } })
             ]);
-
-            const body = el("div", {
-                class: "item-body",
-                attrs: { id: bodyId, role: "region", "aria-labelledby": headId, hidden: "" }
-            }, [buildSummary(t), buildStages(t.etapas)]);
-
-            const item = el("section", { class: "item", attrs: { "data-open": "false" } }, [head, body]);
-
-            function toggle(open) {
-                head.setAttribute("aria-expanded", String(open));
-                item.setAttribute("data-open", String(open));
-                if (open) body.removeAttribute("hidden"); else body.setAttribute("hidden", "");
-            }
-            head.addEventListener("click", () => toggle(head.getAttribute("aria-expanded") !== "true"));
-            if (startOpen) toggle(true);
-
-            return item;
+            row.addEventListener("click", () => { lastRow = row; showDetail(t); });
+            return row;
         }
+
+        // Vista "siguiente página": formulario completo del trámite.
+        function showDetail(t) {
+            const detail = $("detail");
+            detail.textContent = "";
+
+            const back = el("button", { class: "back", attrs: { type: "button" } }, [
+                el("span", { class: "back-arrow", attrs: { "aria-hidden": "true" } }),
+                el("span", { text: "Volver al listado" })
+            ]);
+            back.addEventListener("click", showList);
+
+            detail.appendChild(back);
+            detail.appendChild(el("div", { class: "detail-head" },
+                [el("h2", { class: "detail-title", text: tipoLabel(t.tipoTramite) })].concat(statusBadges(t))));
+            detail.appendChild(el("div", { class: "detail-id", text: "ID: " + val(t.identificadorTramite) }));
+            detail.appendChild(el("div", { class: "card" }, [buildSummary(t)]));
+            detail.appendChild(buildStages(t.etapas));
+
+            $("head").hidden = true;
+            $("list").hidden = true;
+            detail.hidden = false;
+            window.scrollTo(0, 0);
+            back.focus();
+        }
+
+        function showList() {
+            const detail = $("detail");
+            detail.hidden = true;
+            detail.textContent = "";
+            $("head").hidden = false;
+            $("list").hidden = false;
+            window.scrollTo(0, 0);
+            if (lastRow) lastRow.focus();
+        }
+
+        // Esc también regresa al listado.
+        document.addEventListener("keydown", (ev) => {
+            if (ev.key === "Escape" && !$("detail").hidden) showList();
+        });
 
         function buildSummary(t) {
             const fields = [
