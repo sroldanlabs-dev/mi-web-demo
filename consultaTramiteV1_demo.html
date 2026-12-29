@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Consulta de Trámites Alumno</title>
+    <style>
+        :root {
+            --text: #201f1e;
+            --muted: #6e6c6a;
+            --line: #e8e6e4;
+            --line-strong: #d2d0ce;
+            --soft: #f7f6f5;
+            --accent: #0f6cbd;
+            --radius: 10px;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 16px;
+            font: 14px/1.45 "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+            color: var(--text);
+            background: #fff;
+        }
+
+        /* ---------- Encabezado ---------- */
+        .page-head {
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            margin: 0 0 14px;
+        }
+        .page-title { margin: 0; font-size: 16px; font-weight: 600; }
+        .page-count { color: var(--muted); font-size: 12px; }
+
+        /* ---------- Estados (carga / vacío / error) ---------- */
+        .msg {
+            padding: 28px 16px;
+            text-align: center;
+            color: var(--muted);
+            border: 1px dashed var(--line-strong);
+            border-radius: var(--radius);
+        }
+        .msg.error { color: #a4262c; border-color: #f0c4c7; background: #fdf4f4; }
+        .msg.loading { border: 0; display: flex; justify-content: center; align-items: center; gap: 10px; }
+        .spinner {
+            width: 16px; height: 16px;
+            border: 2px solid var(--line-strong);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin .7s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ---------- Listado de trámites ---------- */
+        .item {
+            border: 1px solid var(--line);
+            border-radius: var(--radius);
+            background: #fff;
+            transition: box-shadow .15s ease;
+        }
+        .item + .item { margin-top: 10px; }
+        .item[data-open="true"] { box-shadow: 0 2px 12px rgba(0, 0, 0, .07); }
+
+        .item-head {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 14px 16px;
+            background: none;
+            border: 0;
+            border-radius: var(--radius);
+            font: inherit;
+            color: inherit;
+            text-align: left;
+            cursor: pointer;
+        }
+        .item-head:hover { background: var(--soft); }
+        .item-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+        .item-title { flex: 1; min-width: 0; }
+        .item-name { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+        .item-id { margin-top: 2px; font-size: 12px; color: var(--muted); }
+
+        .item-badges { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+
+        .item-date { min-width: 92px; text-align: right; }
+        .item-date .k { font-size: 11px; color: var(--muted); }
+        .item-date .v { font-size: 13px; }
+
+        .chev {
+            width: 8px; height: 8px;
+            border-right: 2px solid var(--muted);
+            border-bottom: 2px solid var(--muted);
+            transform: rotate(45deg);
+            transition: transform .15s ease;
+            flex: none;
+            margin: 0 4px 3px 2px;
+        }
+        .item-head[aria-expanded="true"] .chev { transform: rotate(-135deg); margin-bottom: -3px; }
+
+        .item-body { padding: 4px 16px 18px; border-top: 1px solid var(--line); }
+        .item-body[hidden] { display: none; }
+
+        /* ---------- Resumen del trámite ---------- */
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 16px 24px;
+            padding: 16px 0 4px;
+        }
+        .field .k {
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+        .field .v { margin-top: 2px; overflow-wrap: anywhere; }
+
+        .section-title {
+            margin: 22px 0 8px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        /* ---------- Tabla de etapas ---------- */
+        .table-wrap {
+            overflow-x: auto;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+        }
+        table { width: 100%; min-width: 1280px; border-collapse: collapse; }
+        th {
+            padding: 10px 12px;
+            text-align: left;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: .04em;
+            text-transform: uppercase;
+            color: var(--muted);
+            background: var(--soft);
+            border-bottom: 1px solid var(--line);
+            white-space: nowrap;
+        }
+        td {
+            padding: 10px 12px;
+            font-size: 13px;
+            vertical-align: top;
+            border-bottom: 1px solid var(--line);
+        }
+        tbody tr:last-child td { border-bottom: 0; }
+        tr.gend td { border-bottom-color: var(--line-strong); }
+        td.etapa {
+            min-width: 150px;
+            font-weight: 600;
+            background: var(--soft);
+            border-right: 1px solid var(--line);
+        }
+        td.nw { white-space: nowrap; }
+        td.desc { min-width: 260px; color: #3b3a39; }
+        td.muted, .muted { color: var(--muted); }
+
+        /* ---------- Etiquetas de estado ---------- */
+        .pill {
+            display: inline-block;
+            padding: 2px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            line-height: 1.5;
+            white-space: nowrap;
+            background: #f0efee;
+            color: #54524f;
+        }
+        .pill.info    { background: #e6f1fb; color: #0b5a9d; }
+        .pill.success { background: #e6f4ea; color: #1e6b34; }
+        .pill.warn    { background: #fff3dc; color: #8a5300; }
+        .pill.danger  { background: #fde7e9; color: #a4262c; }
+
+        @media (max-width: 640px) {
+            .item-head { flex-wrap: wrap; gap: 8px 12px; }
+            .item-title { flex-basis: 100%; }
+            .item-badges { justify-content: flex-start; }
+            .item-date { text-align: left; margin-left: auto; }
+        }
+    </style>
+</head>
+
+<body>
+<script>
+window.Xrm={Page:{data:{entity:{getId:()=>"{abc}"}}},WebApi:{
+ retrieveMultipleRecords:async()=>({entities:[{utp_url:"https://x/y",utp_tokenapikey:"k"}]}),
+ retrieveRecord:async()=>({onetoone_codpeople:"00000010067"})}};
+const e=(o)=>Object.assign({plazo:"0",subEtapa:"APROBADO",descripcion:"La fotografía ha sido validada correctamente y cumple con los requisitos para continuar.",responsable:"pkasistgyt",area:"Grados y Títulos",fechaInicio:"2026-09-03",fechaEstimadaCierre:null,diasTranscurridos:0,fechaFinReal:"2026-09-03",resolucionRectoral:null,numeroOficio:null,numeroExpediente:null,fechaHoraProgramacion:null},o);
+const D=[
+{identificadorTramite:"CAS-0101862-MBSOLD",tipoTramite:"Bachiller",estadoTramite:"Resuelto",fechaInicio:"2026-09-01",fechaEstimadaCierre:null,fechaCierreReal:"2026-10-07",diasTranscurridos:26,plazos:"40",cantidadRetraso:0,etapas:[
+ e({etapa:"Revisión de Requisitos",plazo:"2",subEtapa:"PENDIENTE",fechaInicio:"2026-09-01",descripcion:"<b>x</b> La fotografía fue recibida y está a la espera de revisión."}),
+ e({etapa:"Revisión de Requisitos",subEtapa:"Observado"}),
+ e({etapa:"Diploma Disponible",plazo:"2",subEtapa:"Enviado a SUNEDU",responsable:"Secretario",area:"Secretaría General",numeroOficio:"2026EXT0000034148-SUNEDU"}),
+ e({etapa:"Envio de Oficio a Sunedu",plazo:"1",subEtapa:"Finalizado",descripcion:null})]},
+{identificadorTramite:"CAS-77",tipoTramite:"SustentacionTesis",estadoTramite:"En Proceso",fechaInicio:"2026-11-02",fechaEstimadaCierre:"2027-02-06",fechaCierreReal:null,diasTranscurridos:22,plazos:"90",cantidadRetraso:2,etapas:[
+ e({etapa:"Programación",plazo:"5",subEtapa:"Programado",fechaHoraProgramacion:"2026-12-15 10:30"})]},
+{identificadorTramite:null,tipoTramite:"Constancia de Egresado",estadoTramite:"ENTREGADO",fechaInicio:null,etapas:[]}];
+window.fetch=async()=>({ok:true,json:async()=>window.__D||D,text:async()=>""});
+</script>
+
+    <div class="page-head">
+        <h1 class="page-title">Consulta en Línea UTP</h1>
+        <span class="page-count" id="count"></span>
+    </div>
+
+    <div id="status" class="msg loading" role="status">
+        <span class="spinner" aria-hidden="true"></span><span>Procesando...</span>
+    </div>
+
+    <div id="list"></div>
+
+    <script>
+        "use strict";
+
+        /* =========================================================
+         * Utilidades
+         * ========================================================= */
+        const $ = (id) => document.getElementById(id);
+
+        // Crea elementos con textContent (nunca innerHTML) para evitar inyección de HTML.
+        function el(tag, props, children) {
+            const node = document.createElement(tag);
+            const p = props || {};
+            if (p.class) node.className = p.class;
+            if (p.text !== undefined) node.textContent = p.text;
+            if (p.attrs) Object.keys(p.attrs).forEach((k) => node.setAttribute(k, p.attrs[k]));
+            (children || []).forEach((c) => c && node.appendChild(c));
+            return node;
+        }
+
+        const EMPTY = "—";
+
+        // Muestra "—" solo si el valor es null/undefined/vacío; el 0 se respeta.
+        function val(v) {
+            return v === null || v === undefined || String(v).trim() === "" ? EMPTY : String(v);
+        }
+
+        /* ---------- Fechas ----------
+         * Acepta yyyy-MM-dd (formato de la especificación) y dd-MM-yyyy (formato ya
+         * formateado), con hora opcional. No usa Date() para evitar desfases de zona horaria. */
+        function parseDate(s) {
+            if (s === null || s === undefined) return null;
+            const str = String(s).trim();
+            let m = /^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2}))?/.exec(str);
+            if (m) return { y: m[1], mo: m[2], d: m[3], hh: m[4], mi: m[5] };
+            m = /^(\d{2})-(\d{2})-(\d{4})(?:[T\s](\d{2}):(\d{2}))?/.exec(str);
+            if (m) return { y: m[3], mo: m[2], d: m[1], hh: m[4], mi: m[5] };
+            return null;
+        }
+
+        function fmtDate(s, withTime) {
+            if (s === null || s === undefined || String(s).trim() === "") return EMPTY;
+            const p = parseDate(s);
+            if (!p) return String(s); // formato desconocido: se muestra tal cual
+            let out = `${p.d}-${p.mo}-${p.y}`;
+            if (withTime && p.hh !== undefined) out += ` ${p.hh}:${p.mi}`;
+            return out;
+        }
+
+        function dateSortKey(s) {
+            const p = parseDate(s);
+            return p ? Number(`${p.y}${p.mo}${p.d}${p.hh || "00"}${p.mi || "00"}`) : null;
+        }
+
+        /* ---------- Etiquetas ---------- */
+        const TIPO_LABELS = {
+            bachiller: "Bachiller",
+            sustentaciontesis: "Sustentación de Tesis"
+        };
+
+        function tipoLabel(t) {
+            if (t === null || t === undefined || String(t).trim() === "") return "Trámite";
+            const raw = String(t);
+            const key = raw.toLowerCase().replace(/[\s_-]/g, "");
+            if (TIPO_LABELS[key]) return TIPO_LABELS[key];
+            if (/^[A-Za-z]+$/.test(raw)) return raw.replace(/([a-z])([A-Z])/g, "$1 $2"); // CamelCase -> palabras
+            return raw;
+        }
+
+        function tone(text) {
+            const t = String(text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            if (/rechaz|anulad|cancel/.test(t)) return "danger";
+            if (/observ|retras/.test(t)) return "warn";
+            if (/finaliz|resuelt|entregad|aprobad|complet|disponible/.test(t)) return "success";
+            if (/proceso|pendiente|evaluaci|enviad|solicitud/.test(t)) return "info";
+            return "";
+        }
+
+        function pill(text, extraTone) {
+            return el("span", { class: "pill " + (extraTone !== undefined ? extraTone : tone(text)), text: String(text) });
+        }
+
+        /* =========================================================
+         * Estados de pantalla
+         * ========================================================= */
+        function setStatus(message, kind) {
+            const box = $("status");
+            box.className = "msg" + (kind ? " " + kind : "");
+            box.textContent = message;
+            box.style.display = "block";
+        }
+
+        function hideStatus() {
+            $("status").style.display = "none";
+        }
+
+        /* =========================================================
+         * Flujo principal
+         * ========================================================= */
+        document.addEventListener("DOMContentLoaded", init);
+
+        async function init() {
+            try {
+                const xrm = window.parent.Xrm;
+                const contactId = xrm.Page.data.entity.getId().replace(/[{}]/g, "");
+
+                // Configuración de la integración (URL + API key) del ambiente actual.
+                const cfg = await xrm.WebApi.retrieveMultipleRecords(
+                    "utp_configuracionintegracion",
+                    "?$select=utp_url,utp_tokenapikey&$filter=utp_nombre eq 'BachillerTracking'"
+                );
+                const integracion = cfg.entities && cfg.entities[0];
+                if (!integracion || !integracion.utp_url) {
+                    throw new Error("No se encontró la configuración de integración 'BachillerTracking'.");
+                }
+
+                // Código PeopleSoft del alumno.
+                const contacto = await xrm.WebApi.retrieveRecord("contact", contactId, "?$select=onetoone_codpeople");
+                const codpeople = contacto.onetoone_codpeople;
+                if (!codpeople) {
+                    setStatus("El alumno no tiene un código PeopleSoft asignado.");
+                    return;
+                }
+
+                const response = await fetch(integracion.utp_url, {
+                    method: "POST",
+                    headers: {
+                        "x-api-key": String(integracion.utp_tokenapikey),
+                        "Content-Type": "application/json",
+                        "Accept": "application/json"
+                    },
+                    body: JSON.stringify({ emplid: codpeople })
+                });
+
+                if (!response.ok) {
+                    const detail = await response.text();
+                    console.error("Consulta de trámites. Status:", response.status, detail);
+                    setStatus(`No se pudo consultar los trámites (error ${response.status}).`, "error");
+                    return;
+                }
+
+                const data = await response.json();
+                render(normalize(data));
+            } catch (error) {
+                console.error("Consulta de trámites:", error);
+                setStatus("No se pudo cargar la información de trámites. " + (error && error.message ? error.message : ""), "error");
+            }
+        }
+
+        // La versión nueva devuelve un arreglo; si llegara el objeto único anterior, se envuelve.
+        function normalize(data) {
+            if (Array.isArray(data)) return data.filter((t) => t && typeof t === "object");
+            if (data && typeof data === "object") return [data];
+            return [];
+        }
+
+        /* =========================================================
+         * Render
+         * ========================================================= */
+        function render(tramites) {
+            if (tramites.length === 0) {
+                setStatus("El alumno no tiene trámites de Grados y Títulos registrados.");
+                $("count").textContent = "";
+                return;
+            }
+
+            // No se asume orden del servicio: más reciente primero; sin fecha, al final.
+            const ordered = tramites
+                .map((t, i) => ({ t, i, k: dateSortKey(t.fechaInicio) }))
+                .sort((a, b) => {
+                    if (a.k === null && b.k === null) return a.i - b.i;
+                    if (a.k === null) return 1;
+                    if (b.k === null) return -1;
+                    return b.k - a.k || a.i - b.i;
+                })
+                .map((x) => x.t);
+
+            hideStatus();
+            $("count").textContent = ordered.length === 1 ? "1 trámite" : `${ordered.length} trámites`;
+
+            const list = $("list");
+            list.textContent = "";
+            ordered.forEach((t, i) => list.appendChild(buildItem(t, i, ordered.length === 1)));
+        }
+
+        function buildItem(t, index, startOpen) {
+            const headId = `h-${index}`;
+            const bodyId = `b-${index}`;
+
+            const badges = el("div", { class: "item-badges" }, [
+                t.estadoTramite ? pill(t.estadoTramite) : null,
+                Number(t.cantidadRetraso) > 0
+                    ? pill(`${t.cantidadRetraso} ${Number(t.cantidadRetraso) === 1 ? "retraso" : "retrasos"}`, "warn")
+                    : null
+            ]);
+
+            const head = el("button", {
+                class: "item-head",
+                attrs: { type: "button", id: headId, "aria-expanded": "false", "aria-controls": bodyId }
+            }, [
+                el("div", { class: "item-title" }, [
+                    el("div", { class: "item-name", text: tipoLabel(t.tipoTramite) }),
+                    el("div", { class: "item-id", text: "ID: " + val(t.identificadorTramite) })
+                ]),
+                badges,
+                el("div", { class: "item-date" }, [
+                    el("div", { class: "k", text: "Inicio" }),
+                    el("div", { class: "v", text: fmtDate(t.fechaInicio) })
+                ]),
+                el("span", { class: "chev", attrs: { "aria-hidden": "true" } })
+            ]);
+
+            const body = el("div", {
+                class: "item-body",
+                attrs: { id: bodyId, role: "region", "aria-labelledby": headId, hidden: "" }
+            }, [buildSummary(t), buildStages(t.etapas)]);
+
+            const item = el("section", { class: "item", attrs: { "data-open": "false" } }, [head, body]);
+
+            function toggle(open) {
+                head.setAttribute("aria-expanded", String(open));
+                item.setAttribute("data-open", String(open));
+                if (open) body.removeAttribute("hidden"); else body.setAttribute("hidden", "");
+            }
+            head.addEventListener("click", () => toggle(head.getAttribute("aria-expanded") !== "true"));
+            if (startOpen) toggle(true);
+
+            return item;
+        }
+
+        function buildSummary(t) {
+            const fields = [
+                ["Identificador", val(t.identificadorTramite)],
+                ["Estado", val(t.estadoTramite)],
+                ["Fecha inicio", fmtDate(t.fechaInicio)],
+                ["Fecha estimada de cierre", fmtDate(t.fechaEstimadaCierre)],
+                ["Fecha de cierre real", fmtDate(t.fechaCierreReal)],
+                ["Días transcurridos", val(t.diasTranscurridos)],
+                ["Plazo (días)", val(t.plazos)],
+                ["Retrasos", val(t.cantidadRetraso)]
+            ];
+            return el("div", { class: "summary" }, fields.map(([k, v]) =>
+                el("div", { class: "field" }, [
+                    el("div", { class: "k", text: k }),
+                    el("div", { class: "v", text: v })
+                ])
+            ));
+        }
+
+        const COLUMNS = [
+            "Plazo (días)", "Subetapa", "Descripción", "Responsable", "Área",
+            "Fecha inicio", "Fecha est. cierre", "Días transc.", "Fecha fin real",
+            "Programación", "N° Resolución rectoral", "N° Oficio", "N° Expediente"
+        ];
+
+        function buildStages(etapas) {
+            const frag = document.createDocumentFragment();
+            frag.appendChild(el("div", { class: "section-title", text: "Etapas" }));
+
+            const rows = Array.isArray(etapas) ? etapas.filter((e) => e && typeof e === "object") : [];
+            if (rows.length === 0) {
+                frag.appendChild(el("div", { class: "msg", text: "Este trámite aún no tiene etapas registradas." }));
+                return frag;
+            }
+
+            // Se agrupa por etapa respetando el orden en que llegan del servicio
+            // (no se reordena: el orden lo define el origen de los datos).
+            const groups = new Map();
+            rows.forEach((e) => {
+                const key = e.etapa === null || e.etapa === undefined ? "" : String(e.etapa);
+                if (!groups.has(key)) groups.set(key, []);
+                groups.get(key).push(e);
+            });
+
+            const thead = el("thead", {}, [
+                el("tr", {}, [el("th", { text: "Etapa" })].concat(COLUMNS.map((c) => el("th", { text: c }))))
+            ]);
+
+            const tbody = el("tbody");
+            groups.forEach((items, name) => {
+                items.forEach((e, i) => {
+                    const tr = el("tr", { class: i === items.length - 1 ? "gend" : "" });
+                    if (i === 0) {
+                        tr.appendChild(el("td", { class: "etapa", text: val(name), attrs: { rowspan: String(items.length) } }));
+                    }
+                    const plazo = e.plazo === null || e.plazo === undefined || String(e.plazo) === "0" ? "" : String(e.plazo);
+
+                    tr.appendChild(el("td", { class: "nw", text: plazo }));
+                    tr.appendChild(el("td", {}, [e.subEtapa ? pill(e.subEtapa) : el("span", { class: "muted", text: EMPTY })]));
+                    tr.appendChild(el("td", { class: "desc", text: val(e.descripcion) }));
+                    tr.appendChild(el("td", { text: val(e.responsable) }));
+                    tr.appendChild(el("td", { text: val(e.area) }));
+                    tr.appendChild(el("td", { class: "nw", text: fmtDate(e.fechaInicio) }));
+                    tr.appendChild(el("td", { class: "nw", text: fmtDate(e.fechaEstimadaCierre) }));
+                    tr.appendChild(el("td", { class: "nw", text: val(e.diasTranscurridos) }));
+                    tr.appendChild(el("td", { class: "nw", text: fmtDate(e.fechaFinReal) }));
+                    tr.appendChild(el("td", { class: "nw", text: fmtDate(e.fechaHoraProgramacion, true) }));
+                    tr.appendChild(el("td", { text: val(e.resolucionRectoral) }));
+                    tr.appendChild(el("td", { text: val(e.numeroOficio) }));
+                    tr.appendChild(el("td", { text: val(e.numeroExpediente) }));
+                    tbody.appendChild(tr);
+                });
+            });
+
+            frag.appendChild(el("div", { class: "table-wrap" }, [el("table", {}, [thead, tbody])]));
+            return frag;
+        }
+    </script>
+</body>
+
+</html>
